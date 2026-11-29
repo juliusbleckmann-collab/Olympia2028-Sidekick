@@ -55,7 +55,8 @@ def rang(nr):
 # Themen -> Eintraege
 # ---------------------------------------------------------------
 THEMEN = {
-    "la28_tickets": [1, 2, 4, 13],
+    "la28_tickets": [1, 2, 4, 13, 3, 5],
+    "hospitality": [40, 41, 9, 5],
     "la28_erstattung": [3, 14, 16],
     "unterkunft_reise": [9, 10, 23, 19],
     "widerruf": [5, 24],
@@ -75,6 +76,7 @@ THEMEN = {
 
 THEMEN_BEDEUTUNG = {
     "la28_tickets": "Kauf, Verkaufswege, Preise von Olympia-Tickets bei LA28",
+    "hospitality": "Hospitality-Paket, Suite oder Lounge von On Location, Anzahlung dafuer",
     "la28_erstattung": "Erstattung, Absage oder Verlegung bei LA28",
     "unterkunft_reise": "Hotel, Pauschalreise, Anreise",
     "widerruf": "Widerruf, Rueckgabe, Kuendigung nach Kauf",
