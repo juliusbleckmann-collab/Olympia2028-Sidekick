@@ -1,6 +1,8 @@
 # Haelt die App auf Streamlit Community Cloud wach.
 # Streamlit legt Apps nach 12 Stunden ohne Besuch schlafen. Dieser Ablauf besucht
-# die App alle 6 Stunden in einem unsichtbaren Browser und weckt sie bei Bedarf auf.
+# die App alle 2 Stunden in einem unsichtbaren Browser und weckt sie bei Bedarf auf.
+# GitHub startet geplante Laeufe manchmal verspaetet oder gar nicht. Darum gibt es
+# 12 Versuche pro 24 Stunden: Erst wenn 6 Laeufe nacheinander ausfallen, schlaeft die App.
 #
 # Aendert sich die Adresse der App, die Zeile APP_URL unten anpassen.
 # Testen: Auf GitHub im Reiter "Actions" den Ablauf "App wach halten" waehlen
@@ -10,16 +12,20 @@ name: App wach halten
 
 on:
   schedule:
-    - cron: "17 */6 * * *"   # alle 6 Stunden (Zeit in UTC)
+    - cron: "43 */2 * * *"   # alle 2 Stunden zur Minute 43 (Zeit in UTC; volle Stunden sind bei GitHub ueberlastet)
   workflow_dispatch:          # erlaubt den Start per Hand
 
 permissions:
   contents: read
 
+concurrency:
+  group: wach-halten
+  cancel-in-progress: false
+
 jobs:
   besuchen:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       APP_URL: "https://fair-play-sidekick.streamlit.app"
     steps:
@@ -35,7 +41,17 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: App besuchen
-        run: python .github/scripts/wach_halten.py "$APP_URL"
+        run: |
+          # Bis zu 3 Versuche, falls ein einzelner Besuch scheitert
+          for versuch in 1 2 3; do
+            echo "Versuch $versuch von 3"
+            if python .github/scripts/wach_halten.py "$APP_URL"; then
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "Alle Versuche fehlgeschlagen"
+          exit 1
 
       - name: Bildschirmfoto bei Fehler hochladen
         if: failure()
