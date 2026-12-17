@@ -109,19 +109,30 @@ EINGERICHTET = [k for k, a in ANBIETER.items() if a["client_id"] and a["client_s
 # ---------------------------------------------------------------
 # Sitzung
 # ---------------------------------------------------------------
-st.set_page_config(page_title="Fair-Play-Sidekick", page_icon="🤝")
+# Kleines FairPlay-Logo (Sprechblase mit Kompassnadel), direkt als SVG, damit keine Bilddatei noetig ist
+LOGO_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="132 132 408 416" width="408" height="416">'
+    '<path fill="#3433AB" d="M232 136H440C493 136 536 179 536 232V376C536 429 493 472 440 472H304'
+    'L208 544L224 472C175 468 136 427 136 376V232C136 179 179 136 232 136Z"/>'
+    '<path fill="#80D9D0" d="M336 184L380 304H292Z"/>'
+    '<path fill="#FFFFFF" d="M292 304H380L336 424Z"/>'
+    '<circle fill="#3433AB" cx="336" cy="304" r="14"/></svg>'
+)
+LOGO = "data:image/svg+xml;base64," + base64.b64encode(LOGO_SVG.encode()).decode()
+
+st.set_page_config(page_title="Fair-Play-Sidekick", page_icon=LOGO)
 
 # Einheitliche Optik der Antworten: Farben, kleine fette Zwischentitel, Karten
 st.markdown(
     """
     <style>
     :root {
-        --sk-akzent: #4F46E5;
+        --sk-akzent: #3433AB;
         --sk-rot: #B91C1C;
         --sk-gelb: #92400E;
         --sk-gruen: #166534;
-        --sk-grau: #F1F5F9;
-        --sk-grau-rand: #CBD5E1;
+        --sk-grau: #F1F1FA;
+        --sk-grau-rand: #80D9D0;
     }
     /* Ueberschriften im Chat: klein und fett, nie wuchtig */
     [data-testid="stChatMessage"] h1,
@@ -164,6 +175,11 @@ st.markdown(
     .sk-ampel.sk-gelb  { --sk-farbe: var(--sk-gelb); }
     .sk-ampel.sk-gruen { --sk-farbe: var(--sk-gruen); }
 
+    /* Logofarben: Ueberschriften in Blau, Tuerkis als Zierfarbe */
+    .stApp h1, [data-testid="stSidebar"] h2 { color: var(--sk-akzent); }
+    [data-testid="stSidebar"] { border-right: 3px solid #80D9D0; }
+    [data-testid="stChatMessageAvatarUser"] { background: #80D9D0 !important; color: #3433AB !important; }
+
     /* Barrierefreiheit: nur fuer Screenreader sichtbarer Text */
     .sk-nur-vorlesen {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -171,7 +187,7 @@ st.markdown(
     }
     /* Hinweistexte dunkel genug (mindestens 4,5:1, auch in der Seitenleiste) */
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
-        color: #475569 !important; opacity: 1 !important;
+        color: #4A4B5E !important; opacity: 1 !important;
     }
     /* Tastaturbedienung: Fokus deutlich sichtbar */
     button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
@@ -499,7 +515,11 @@ post_rueckweg()
 # ---------------------------------------------------------------
 # Oberflaeche
 # ---------------------------------------------------------------
-st.title("🤝 Fair-Play-Sidekick")
+st.markdown(
+    f'<h1><img src="{LOGO}" alt="" style="height:1.1em; vertical-align:-0.2em; margin-right:0.35em">'
+    "Fair-Play-Sidekick</h1>",
+    unsafe_allow_html=True,
+)
 st.caption(
     "Dein unabhängiger Begleiter rund um Tickets für LA 2028. "
     "Prototyp – bitte keine Passwörter, PINs oder vollständigen Kartendaten eingeben."
@@ -1029,7 +1049,7 @@ if post_kann("lesen"):
 
 # bisherigen Verlauf anzeigen
 for nr, m in enumerate(st.session_state.messages):
-    with st.chat_message(m["role"]):
+    with st.chat_message(m["role"], avatar=LOGO if m["role"] == "assistant" else None):
         if m.get("fehler"):
             st.error(m["anzeige"])
         elif m["role"] == "assistant":
@@ -1115,7 +1135,7 @@ if neu:
     with st.chat_message("user"):
         st.markdown(anzeige)
 
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant", avatar=LOGO):
         with st.spinner("Prüfe …"):
             try:
                 # Fehlversuche nicht mitschicken; Bilder frueherer Nachrichten auch nicht (spart Guthaben)
