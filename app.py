@@ -192,6 +192,34 @@ _prozent = SCHRIFTGROESSEN.get(st.session_state.get("schrift"), 100)
 if _prozent != 100:
     st.markdown(f"<style>html {{ font-size: {_prozent}% !important; }}</style>", unsafe_allow_html=True)
 
+# Weitere Barrierefreiheits-Optionen aus den Einstellungen
+_extra = ""
+if st.session_state.get("kontrast"):
+    _extra += """
+    .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp summary,
+    [data-testid="stCaptionContainer"] p { color: #000000 !important; }
+    .stApp, [data-testid="stSidebar"], [data-testid="stSidebar"] > div,
+    [data-testid="stCode"] pre { background: #FFFFFF !important; }
+    [data-testid="stSidebar"] { border-right: 2px solid #000000; }
+    button, [data-testid="stExpander"] details, [data-testid="stChatInput"] > div,
+    [data-testid="stCode"] pre, .sk-ampel { border: 2px solid #000000 !important; }
+    .sk-ampel { background: #FFFFFF !important; border-left: 8px solid var(--sk-farbe) !important; }
+    a { text-decoration: underline !important; }
+    [data-testid="stPopoverBody"] { background: #FFFFFF !important; border: 2px solid #000000 !important; }
+    [data-testid="stPopoverBody"] p, [data-testid="stPopoverBody"] label { color: #000000 !important; }
+    """
+if st.session_state.get("abstand"):
+    _extra += """
+    .stApp p, .stApp li, .stApp label { line-height: 2 !important; letter-spacing: 0.05em; word-spacing: 0.12em; }
+    """
+if st.session_state.get("lesbar"):
+    _extra += """
+    .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp button,
+    .stApp input, .stApp textarea { font-family: Verdana, Tahoma, sans-serif !important; }
+    """
+if _extra:
+    st.markdown(f"<style>{_extra}</style>", unsafe_allow_html=True)
+
 # Seitensprache auf Deutsch, damit Screenreader die richtige Stimme waehlen
 _SPRACHE_JS = "<script>window.parent.document.documentElement.lang = 'de';</script>"
 try:
@@ -477,43 +505,6 @@ st.caption(
     "Prototyp – bitte keine Passwörter, PINs oder vollständigen Kartendaten eingeben."
 )
 
-# Alle Einstellungen an einer Stelle, auch am Handy ohne Seitenleiste erreichbar
-with st.popover("⚙️ Passe deinen Sidekick an"):
-    stufe = st.select_slider("Wie viel soll ich mich einmischen?", STUFEN, value="Normal")
-    st.caption(
-        {
-            "Nur bei Gefahr": "Ich melde mich ausführlich nur bei Betrug oder hohem Risiko.",
-            "Normal": "Ampel, Begründung und Quellen.",
-            "Alles erklären": "Zusätzlich Begriffe und Hintergründe.",
-        }[stufe]
-    )
-    sprache = st.select_slider("Wie soll ich schreiben?", SPRACHEN, value="Einfach")
-    st.caption(
-        {
-            "Sehr einfach": "Ganz kurze Sätze, keine Fachwörter.",
-            "Einfach": "Einfache Sätze, Fachwörter werden erklärt.",
-            "Fachlich": "Genauer, mit Fachbegriffen und Paragrafen.",
-        }[sprache]
-    )
-    laenge = st.select_slider("Wie lang soll die Antwort sein?", LAENGEN, value="Normal")
-    st.caption(
-        {
-            "Kurz": "Das Wichtigste in wenigen Sätzen.",
-            "Normal": "Ein ausgewogener Mittelweg.",
-            "Ausführlich": "Mehr Begründung und Beispiele.",
-        }[laenge]
-    )
-    hilfe = st.select_slider("Was soll ich tun?", HILFEN, value="Prüfen + Entwürfe")
-    st.caption(
-        {
-            "Nur prüfen": "Nur Bewertung und Begründung. Was du tust, entscheidest du ganz allein.",
-            "Prüfen + Tipps": "Dazu konkrete nächste Schritte, aber keine fertigen Texte.",
-            "Prüfen + Entwürfe": "Dazu Schritte und fertige Antwort- oder Mail-Entwürfe zum Anpassen.",
-        }[hilfe]
-    )
-    st.divider()
-    st.radio("Schriftgröße", list(SCHRIFTGROESSEN), key="schrift", horizontal=True)
-
 # Optionaler Zugangscode fuer die Demo (schuetzt das Guthaben vor Fremden)
 ZUGANGSCODE = geheim("ZUGANGSCODE")
 if ZUGANGSCODE and not st.session_state.get("freigeschaltet"):
@@ -557,6 +548,48 @@ if not st.session_state.get("willkommen_gezeigt"):
         willkommen()
 
 with st.sidebar:
+    # Alle Einstellungen an einer Stelle, oben in der Seitenleiste
+    with st.popover("⚙️ Passe deinen Sidekick an"):
+        stufe = st.select_slider("Wie viel soll ich mich einmischen?", STUFEN, value="Normal")
+        st.caption(
+            {
+                "Nur bei Gefahr": "Ich melde mich ausführlich nur bei Betrug oder hohem Risiko.",
+                "Normal": "Ampel, Begründung und Quellen.",
+                "Alles erklären": "Zusätzlich Begriffe und Hintergründe.",
+            }[stufe]
+        )
+        sprache = st.select_slider("Wie soll ich schreiben?", SPRACHEN, value="Einfach")
+        st.caption(
+            {
+                "Sehr einfach": "Ganz kurze Sätze, keine Fachwörter.",
+                "Einfach": "Einfache Sätze, Fachwörter werden erklärt.",
+                "Fachlich": "Genauer, mit Fachbegriffen und Paragrafen.",
+            }[sprache]
+        )
+        laenge = st.select_slider("Wie lang soll die Antwort sein?", LAENGEN, value="Normal")
+        st.caption(
+            {
+                "Kurz": "Das Wichtigste in wenigen Sätzen.",
+                "Normal": "Ein ausgewogener Mittelweg.",
+                "Ausführlich": "Mehr Begründung und Beispiele.",
+            }[laenge]
+        )
+        hilfe = st.select_slider("Was soll ich tun?", HILFEN, value="Prüfen + Entwürfe")
+        st.caption(
+            {
+                "Nur prüfen": "Nur Bewertung und Begründung. Was du tust, entscheidest du ganz allein.",
+                "Prüfen + Tipps": "Dazu konkrete nächste Schritte, aber keine fertigen Texte.",
+                "Prüfen + Entwürfe": "Dazu Schritte und fertige Antwort- oder Mail-Entwürfe zum Anpassen.",
+            }[hilfe]
+        )
+        st.divider()
+        st.markdown("**Barrierefreiheit**")
+        st.radio("Schriftgröße", list(SCHRIFTGROESSEN), key="schrift", horizontal=True)
+        st.toggle("Hoher Kontrast", key="kontrast", help="Schwarze Schrift auf Weiß, deutliche Rahmen.")
+        st.toggle("Mehr Zeilenabstand", key="abstand", help="Mehr Luft zwischen Zeilen, Wörtern und Buchstaben.")
+        st.toggle("Gut lesbare Schriftart", key="lesbar", help="Verdana: breite, gut unterscheidbare Buchstaben.")
+        st.caption("Screenreader-Unterstützung ist immer eingeschaltet. Ganz kurze Sätze: oben „Sehr einfach“ wählen.")
+
     st.header("Modus")
     modus = st.radio("Was möchtest du prüfen?", MODI, label_visibility="collapsed")
 
