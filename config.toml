@@ -1,6 +1,0 @@
-[theme]
-base = "light"
-primaryColor = "#4F46E5"              # Akzent: Buttons, Slider, Radio
-backgroundColor = "#FFFFFF"           # weisser Hintergrund
-secondaryBackgroundColor = "#F1F5F9"  # Seitenleiste, Eingabefelder
-textColor = "#0F172A"
