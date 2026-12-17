@@ -116,10 +116,10 @@ st.markdown(
     """
     <style>
     :root {
-        --sk-akzent: #6366F1;
-        --sk-rot: #EF4444;
-        --sk-gelb: #F59E0B;
-        --sk-gruen: #22C55E;
+        --sk-akzent: #4F46E5;
+        --sk-rot: #B91C1C;
+        --sk-gelb: #92400E;
+        --sk-gruen: #166534;
         --sk-grau: #F1F5F9;
         --sk-grau-rand: #CBD5E1;
     }
@@ -164,10 +164,41 @@ st.markdown(
     .sk-ampel.sk-gelb  { --sk-farbe: var(--sk-gelb); }
     .sk-ampel.sk-gruen { --sk-farbe: var(--sk-gruen); }
 
+    /* Barrierefreiheit: nur fuer Screenreader sichtbarer Text */
+    .sk-nur-vorlesen {
+        position: absolute; width: 1px; height: 1px; overflow: hidden;
+        clip-path: inset(50%); white-space: nowrap;
+    }
+    /* Hinweistexte dunkel genug (mindestens 4,5:1, auch in der Seitenleiste) */
+    [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+        color: #475569 !important; opacity: 1 !important;
+    }
+    /* Tastaturbedienung: Fokus deutlich sichtbar */
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
+    summary:focus-visible, [role="slider"]:focus-visible {
+        outline: 3px solid var(--sk-akzent) !important; outline-offset: 2px;
+    }
+    /* Grosse Schrift oder Zoom: lange Zeilen umbrechen statt seitlich scrollen */
+    [data-testid="stCode"] pre, [data-testid="stCode"] code { white-space: pre-wrap !important; }
+
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+# Waehlbare Schriftgroesse: Streamlit rechnet in rem, darum waechst alles mit
+SCHRIFTGROESSEN = {"Normal": 100, "Groß": 125, "Sehr groß": 150}
+_prozent = SCHRIFTGROESSEN.get(st.session_state.get("schrift"), 100)
+if _prozent != 100:
+    st.markdown(f"<style>html {{ font-size: {_prozent}% !important; }}</style>", unsafe_allow_html=True)
+
+# Seitensprache auf Deutsch, damit Screenreader die richtige Stimme waehlen
+_SPRACHE_JS = "<script>window.parent.document.documentElement.lang = 'de';</script>"
+try:
+    st.html(_SPRACHE_JS.replace("window.parent.", ""), unsafe_allow_javascript=True)
+except (AttributeError, TypeError):   # aeltere Streamlit-Versionen
+    import streamlit.components.v1 as components
+    components.html(_SPRACHE_JS, height=0)
 
 for schluessel, start in [
     ("messages", []),
@@ -446,53 +477,8 @@ st.caption(
     "Prototyp – bitte keine Passwörter, PINs oder vollständigen Kartendaten eingeben."
 )
 
-# Optionaler Zugangscode fuer die Demo (schuetzt das Guthaben vor Fremden)
-ZUGANGSCODE = geheim("ZUGANGSCODE")
-if ZUGANGSCODE and not st.session_state.get("freigeschaltet"):
-    eingabe = st.text_input("Zugangscode für die Demo", type="password")
-    if eingabe and hmac.compare_digest(eingabe.encode(), ZUGANGSCODE.encode()):
-        st.session_state.freigeschaltet = True
-        st.rerun()
-    elif eingabe:
-        st.error("Der Code stimmt nicht.")
-    st.stop()
-
-if st.session_state.hinweis:
-    art, text = st.session_state.hinweis
-    getattr(st, art)(text)
-    st.session_state.hinweis = None
-
-_dialog = getattr(st, "dialog", None) or getattr(st, "experimental_dialog")
-
-
-@_dialog("Willkommen beim Fair-Play-Sidekick", width="large")
-def willkommen():
-    st.markdown(
-        "**Das ist ein Prototyp.** Der Sidekick ist ein Testmodell aus einem Studienprojekt. "
-        "Er deckt noch nicht alles ab, kann Fehler machen und ersetzt keine Rechtsberatung. "
-        "Er kennt nur ausgewählte Regeln zu LA28-Tickets, Datenschutz (DSGVO) und deutschem "
-        "Verbraucherrecht (BGB), Stand November 2026.\n\n"
-        "**Stell ihn dir ein:** In der Seitenleiste legst du fest, wie viel er sich einmischt, "
-        "wie einfach er schreibt und ob er nur prüft, Tipps gibt oder auch Entwürfe schreibt.\n\n"
-        f"**Bitte sparsam nutzen:** Jede Anfrage kostet Guthaben. Pro Sitzung sind etwa "
-        f"{MAX_MESSAGES // 2} Fragen möglich."
-    )
-    st.caption("Füge unten einfach dein Material ein: ein Angebot, einen Chatverlauf, AGB oder einen Screenshot.")
-    if st.button("Verstanden, los geht's", type="primary"):
-        st.rerun()
-
-
-# Einmal pro Sitzung zeigen, aber nicht nach der Rueckkehr von der Postfach-Anmeldung
-if not st.session_state.get("willkommen_gezeigt"):
-    st.session_state.willkommen_gezeigt = True
-    if not RUECKKEHR:
-        willkommen()
-
-with st.sidebar:
-    st.header("Modus")
-    modus = st.radio("Was möchtest du prüfen?", MODI, label_visibility="collapsed")
-
-    st.header("Deine Einstellungen")
+# Alle Einstellungen an einer Stelle, auch am Handy ohne Seitenleiste erreichbar
+with st.popover("⚙️ Passe deinen Sidekick an"):
     stufe = st.select_slider("Wie viel soll ich mich einmischen?", STUFEN, value="Normal")
     st.caption(
         {
@@ -525,6 +511,54 @@ with st.sidebar:
             "Prüfen + Entwürfe": "Dazu Schritte und fertige Antwort- oder Mail-Entwürfe zum Anpassen.",
         }[hilfe]
     )
+    st.divider()
+    st.radio("Schriftgröße", list(SCHRIFTGROESSEN), key="schrift", horizontal=True)
+
+# Optionaler Zugangscode fuer die Demo (schuetzt das Guthaben vor Fremden)
+ZUGANGSCODE = geheim("ZUGANGSCODE")
+if ZUGANGSCODE and not st.session_state.get("freigeschaltet"):
+    eingabe = st.text_input("Zugangscode für die Demo", type="password")
+    if eingabe and hmac.compare_digest(eingabe.encode(), ZUGANGSCODE.encode()):
+        st.session_state.freigeschaltet = True
+        st.rerun()
+    elif eingabe:
+        st.error("Der Code stimmt nicht.")
+    st.stop()
+
+if st.session_state.hinweis:
+    art, text = st.session_state.hinweis
+    getattr(st, art)(text)
+    st.session_state.hinweis = None
+
+_dialog = getattr(st, "dialog", None) or getattr(st, "experimental_dialog")
+
+
+@_dialog("Willkommen beim Fair-Play-Sidekick", width="large")
+def willkommen():
+    st.markdown(
+        "**Das ist ein Prototyp.** Der Sidekick ist ein Testmodell aus einem Studienprojekt. "
+        "Er deckt noch nicht alles ab, kann Fehler machen und ersetzt keine Rechtsberatung. "
+        "Er kennt nur ausgewählte Regeln zu LA28-Tickets, Datenschutz (DSGVO) und deutschem "
+        "Verbraucherrecht (BGB), Stand November 2026.\n\n"
+        "**Stell ihn dir ein:** Unter „⚙️ Passe deinen Sidekick an“ legst du fest, wie viel er sich einmischt, "
+        "wie einfach er schreibt und ob er nur prüft, Tipps gibt oder auch Entwürfe schreibt.\n\n"
+        f"**Bitte sparsam nutzen:** Jede Anfrage kostet Guthaben. Pro Sitzung sind etwa "
+        f"{MAX_MESSAGES // 2} Fragen möglich."
+    )
+    st.caption("Füge unten einfach dein Material ein: ein Angebot, einen Chatverlauf, AGB oder einen Screenshot.")
+    if st.button("Verstanden, los geht's", type="primary"):
+        st.rerun()
+
+
+# Einmal pro Sitzung zeigen, aber nicht nach der Rueckkehr von der Postfach-Anmeldung
+if not st.session_state.get("willkommen_gezeigt"):
+    st.session_state.willkommen_gezeigt = True
+    if not RUECKKEHR:
+        willkommen()
+
+with st.sidebar:
+    st.header("Modus")
+    modus = st.radio("Was möchtest du prüfen?", MODI, label_visibility="collapsed")
 
     st.divider()
     bild = st.file_uploader(
@@ -762,7 +796,11 @@ def nach_hilfe(t, hilfe):
 
 
 def _titel(symbol, text):
-    st.markdown(f'<div class="sk-titel">{symbol} {html.escape(text)}</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="sk-titel" role="heading" aria-level="3">'
+        f'<span aria-hidden="true">{symbol}</span> {html.escape(text)}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe"):
@@ -771,7 +809,8 @@ def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe"):
     if t["farbe"]:
         klasse = {"GRÜN": "sk-gruen", "GELB": "sk-gelb", "ROT": "sk-rot"}[t["farbe"]]
         st.markdown(
-            f'<div class="sk-ampel {klasse}"><span class="sk-punkt"></span><div>'
+            f'<div class="sk-ampel {klasse}"><span class="sk-punkt" aria-hidden="true"></span><div>'
+            f'<span class="sk-nur-vorlesen">Bewertung: Ampel </span>'
             f'<span class="sk-wort">{t["farbe"]}</span><br>{html.escape(t["fazit"])}</div></div>',
             unsafe_allow_html=True,
         )
