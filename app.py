@@ -167,10 +167,12 @@ st.markdown(
         background: color-mix(in srgb, var(--sk-farbe) 10%, white);
     }
     .sk-ampel .sk-punkt {
-        flex: none; width: 0.9rem; height: 0.9rem; margin-top: 0.3rem;
+        flex: none; width: 1.6rem; height: 1.6rem;
+        display: flex; align-items: center; justify-content: center;
         border-radius: 50%; background: var(--sk-farbe);
+        color: #FFFFFF; font-weight: 800; line-height: 1;
     }
-    .sk-ampel .sk-wort { font-weight: 800; letter-spacing: 0.04em; color: var(--sk-farbe); }
+    .sk-ampel .sk-wort { font-weight: 800; color: var(--sk-farbe); }
     .sk-ampel.sk-rot   { --sk-farbe: var(--sk-rot); }
     .sk-ampel.sk-gelb  { --sk-farbe: var(--sk-gelb); }
     .sk-ampel.sk-gruen { --sk-farbe: var(--sk-gruen); }
@@ -608,7 +610,7 @@ with st.sidebar:
         st.toggle("Hoher Kontrast", key="kontrast", help="Schwarze Schrift auf Weiß, deutliche Rahmen.")
         st.toggle("Mehr Zeilenabstand", key="abstand", help="Mehr Luft zwischen Zeilen, Wörtern und Buchstaben.")
         st.toggle("Gut lesbare Schriftart", key="lesbar", help="Verdana: breite, gut unterscheidbare Buchstaben.")
-        st.caption("Screenreader-Unterstützung ist immer eingeschaltet. Ganz kurze Sätze: oben „Sehr einfach“ wählen.")
+        st.caption("Texte für Screenreader sind immer dabei. Ganz kurze Sätze: oben „Sehr einfach“ wählen.")
 
     st.header("Modus")
     modus = st.radio("Was möchtest du prüfen?", MODI, label_visibility="collapsed")
@@ -655,7 +657,7 @@ with st.sidebar:
                 f"- **{a['firma']}** sieht, dass der Sidekick auf dein Postfach zugreift.\n"
                 "- Die **Trefferliste** (Absender, Betreff, Datum) siehst nur du.\n"
                 "- An den **KI-Anbieter Mistral (EU)** geht nur die eine Mail, die du selbst auswählst.\n"
-                "- **Gesendet** wird nur, wenn du auf „Mail senden bestätigen“ klickst.\n"
+                "- **Gesendet** wird nur, wenn du auf „Jetzt senden“ klickst.\n"
                 "- Der Zugriff endet nach etwa einer Stunde von selbst. Du kannst ihn jederzeit trennen.\n"
                 "- Nichts wird gespeichert."
             )
@@ -723,7 +725,7 @@ def zerlege(text):
     """Trennt die Markierungen aus der Modellantwort. Vertraegt kleine Abweichungen
     (Fettschrift, Kleinschreibung, fehlendes ---ENDE--- bei abgeschnittener Antwort)."""
     teile = {"farbe": None, "fazit": "", "antwort": None, "mail": None, "erinnerung": None, "mensch": None,
-             "offiziell": "", "gelesen": ""}
+             "offiziell": "", "gelesen": "", "betrug": False}
 
     text, teile["gelesen"] = logik.trenne_gelesen(text)
 
@@ -732,6 +734,11 @@ def zerlege(text):
         teile["farbe"] = m.group(1).upper().replace("GRUEN", "GRÜN")
         teile["fazit"] = m.group(2).strip().strip("*").strip()
         text = text[m.end():]
+
+    warnung = re.search(r"^[ \t*_]*WARNUNG[ \t*_]*:[ \t*_]*Betrugsverdacht[ \t*_.]*$", text, re.MULTILINE | re.IGNORECASE)
+    if warnung:
+        teile["betrug"] = True
+        text = text[: warnung.start()] + text[warnung.end():]
 
     mensch = re.search(r"^[*\s]*MENSCH\s*:[*\s]*(.+)$", text, re.MULTILINE)
     if mensch:
@@ -848,6 +855,32 @@ def nach_hilfe(t, hilfe):
     return t
 
 
+# Ampel: Symbol und Wort tragen die Bedeutung, die Farbe ist nur Zusatz
+AMPEL_KLASSE = {"GRÜN": "sk-gruen", "GELB": "sk-gelb", "ROT": "sk-rot"}
+AMPEL_SYMBOL = {"GRÜN": "✓", "GELB": "!", "ROT": "✕"}
+AMPEL_WORT = {"GRÜN": "Wirkt fair", "GELB": "Genauer prüfen", "ROT": "Hohes Risiko"}
+# Bei "Rückerstattung" zeigt die Ampel die Chancen auf Geld zurück
+AMPEL_WORT_ERSTATTUNG = {"GRÜN": "Chancen gut", "GELB": "Chancen unklar", "ROT": "Chancen schlecht"}
+
+
+def ampel_wort(farbe, modus):
+    return (AMPEL_WORT_ERSTATTUNG if modus == "Rückerstattung" else AMPEL_WORT)[farbe]
+
+
+def ampel_regeln(t, roh, modus, thema_betrug, unbelegt):
+    """Regeln, die das Programm durchsetzt. Rueckgabe: (farbe, modus fuer das Ampel-Wort, Hinweis)."""
+    farbe = t["farbe"]
+    verdacht = t["betrug"] or bool(re.search(r"Betrugsversuch|Betrugsverdacht", t["fazit"], re.I))
+    if verdacht:
+        return "ROT", None, ""                       # immer "Hohes Risiko", auch bei Rueckerstattung
+    if farbe == "ROT" and thema_betrug:
+        return "ROT", None, ""
+    if farbe == "GRÜN" and (unbelegt or not logik.hat_quelle(roh)):
+        grund = "Angaben nicht belegt sind" if unbelegt else "eine Quelle aus der Wissensbasis fehlt"
+        return "GELB", modus, f"Höchstens Gelb, weil {grund}."
+    return farbe, modus, ""
+
+
 def _titel(symbol, text):
     st.markdown(
         f'<div class="sk-titel" role="heading" aria-level="3">'
@@ -856,17 +889,62 @@ def _titel(symbol, text):
     )
 
 
-def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe"):
+def pruefe_anzeige(t, beleg):
+    """Markiert Angaben ohne Beleg direkt im Text. Rueckgabe: (unbelegt, behauptet) als {Text: Art}."""
+    unbelegt, behauptet = {}, {}
+    berechnet = []
+    if t["erinnerung"]:
+        ende, _ = frist_aus(t["erinnerung"], beleg)
+        berechnet.append(ende)
+
+    def pruefe_text(text, markieren=True):
+        ohne, nur_material = logik.pruefe_belege(text, beleg["wissen"], beleg["material"], beleg["heute"], berechnet)
+        for art, a, b in ohne:
+            unbelegt[text[a:b]] = logik.BEZEICHNUNG[art]
+        for art, a, b in nur_material:
+            behauptet[text[a:b]] = logik.BEZEICHNUNG[art]
+        if not markieren:
+            return text
+        return logik.markiere(text, [(a, b, "nicht belegt") for _, a, b in ohne]
+                              + [(a, b, "Behauptung aus deinem Material") for _, a, b in nur_material])
+
+    t["fazit"] = pruefe_text(t["fazit"])
+    t["abschnitte"] = [(art, titel, inhalt if art == "quellen" else pruefe_text(inhalt))
+                       for art, titel, inhalt in t["abschnitte"]]
+    for name in ("antwort", "mail", "mensch"):
+        if t[name]:
+            pruefe_text(t[name], markieren=False)
+    return unbelegt, behauptet
+
+
+def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe", modus=None, beleg=None):
     """Gliederung: Ampel-Karte, Meine Einordnung, Was du tun kannst (mit Buttons), Quellen."""
     t = nach_hilfe(zerlege(text), hilfe)
+    unbelegt, behauptet, begrenzt = {}, {}, ""
+    if beleg:
+        unbelegt, behauptet = pruefe_anzeige(t, beleg)
+        t["farbe"], modus, begrenzt = ampel_regeln(t, text, modus, beleg.get("betrug"), unbelegt)
+    zurueck = bool(unbelegt and (t["antwort"] or t["mail"] or t["mensch"]))
+    if unbelegt:
+        t["antwort"] = t["mail"] = t["mensch"] = None
     if t["farbe"]:
-        klasse = {"GRÜN": "sk-gruen", "GELB": "sk-gelb", "ROT": "sk-rot"}[t["farbe"]]
         st.markdown(
-            f'<div class="sk-ampel {klasse}"><span class="sk-punkt" aria-hidden="true"></span><div>'
-            f'<span class="sk-nur-vorlesen">Bewertung: Ampel </span>'
-            f'<span class="sk-wort">{t["farbe"]}</span><br>{html.escape(t["fazit"])}</div></div>',
+            f'<div class="sk-ampel {AMPEL_KLASSE[t["farbe"]]}">'
+            f'<span class="sk-punkt" aria-hidden="true">{AMPEL_SYMBOL[t["farbe"]]}</span><div>'
+            f'<span class="sk-nur-vorlesen">Bewertung: </span>'
+            f'<span class="sk-wort">{ampel_wort(t["farbe"], modus)}</span><br>{html.escape(t["fazit"])}</div></div>',
             unsafe_allow_html=True,
         )
+
+    if begrenzt:
+        st.caption(begrenzt)
+    if unbelegt:
+        st.warning("**Nicht belegt** (weder in der Wissensbasis noch in deinem Text):\n"
+                   + "\n".join(f"- {art}: `{wert}`" for wert, art in unbelegt.items())
+                   + ("\n\nDen Entwurf halte ich deshalb zurück." if zurueck else ""))
+    if behauptet:
+        st.info("**Behauptung aus deinem Material**, nicht durch die Wissensbasis bestätigt: "
+                + ", ".join(f"`{w}`" for w in behauptet))
 
     if t["gelesen"]:
         with st.expander("🔎 Das habe ich gelesen – bitte kurz prüfen"):
@@ -884,7 +962,7 @@ def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe"):
         if t["mail"]:
             zeige_mail(t["mail"], nr)
         if t["erinnerung"]:
-            zeige_erinnerung(t["erinnerung"], nr)
+            zeige_erinnerung(t["erinnerung"], nr, beleg)
         if t["mensch"]:
             st.info("**Zeit für einen Menschen.** Kopiere diesen Satz in den Chat:")
             st.code(t["mensch"], language=None)
@@ -938,35 +1016,62 @@ def ics_datei(titel, start):
     return "\r\n".join(zeilen) + "\r\n"
 
 
-def zeige_erinnerung(inhalt, nr):
+def frist_aus(inhalt, beleg):
+    """Liest Frist und Startdatum aus dem Block und laesst das Programm rechnen."""
+    frist = re.search(r"^Frist:[ \t]*(.*)$", inhalt, re.MULTILINE)
+    start = re.search(r"^Startdatum:[ \t]*(.*)$", inhalt, re.MULTILINE)
+    if not beleg:
+        return None, "Zu dieser Antwort liegt kein Beleg für die Frist vor."
+    return logik.rechne_frist(frist.group(1) if frist else "", start.group(1) if start else "",
+                              beleg["wissen"], beleg["material"], beleg["heute"])
+
+
+def zeige_erinnerung(inhalt, nr, beleg=None):
     """Erinnerungs-Vorschlag: Titel und Termin pruefen, dann als Kalender-Datei laden.
     Prototyp: Es wird keine Erinnerung im Hintergrund angelegt, die Person importiert die Datei selbst."""
     titel = re.search(r"^Titel:[ \t]*(.*)$", inhalt, re.MULTILINE)
-    datum = re.search(r"^Datum:[ \t]*(\d{1,2})\.(\d{1,2})\.(\d{4})", inhalt, re.MULTILINE)
     titel = titel.group(1).strip() if titel else "Erinnerung vom Sidekick"
-    try:
-        vorschlag = date(int(datum.group(3)), int(datum.group(2)), int(datum.group(1)))
-    except (AttributeError, ValueError):
-        vorschlag = date.today() + timedelta(days=7)
-    if vorschlag < date.today():
-        vorschlag = date.today()
+    vorschlag, weg = frist_aus(inhalt, beleg)
 
     st.markdown("**⏰ Erinnerungs-Vorschlag** (prüfen, anpassen, dann in deinen Kalender laden):")
     f_titel = st.text_input("Woran soll ich dich erinnern?", value=titel, key=f"er_titel_{nr}")
     spalte_datum, spalte_zeit = st.columns(2)
-    f_datum = spalte_datum.date_input("Datum", value=vorschlag, min_value=date.today(), key=f"er_datum_{nr}", format="DD.MM.YYYY")
+    abgelaufen = vorschlag is not None and vorschlag < date.today()
+    f_datum = spalte_datum.date_input("Datum", value=None if abgelaufen else vorschlag, min_value=date.today(),
+                                      key=f"er_datum_{nr}", format="DD.MM.YYYY")
     f_zeit = spalte_zeit.time_input("Uhrzeit", value=dtime(9, 0), key=f"er_zeit_{nr}")
     titel_sauber = f_titel.strip() or "Erinnerung vom Sidekick"
+    if abgelaufen:
+        st.warning(f"Laut Rechnung ist die Frist schon vorbei: {weg}")
+    elif vorschlag:
+        st.caption(f"Rechenweg: {weg}. Wochenenden und Feiertage sind nicht berücksichtigt.")
+    else:
+        st.caption(f"Datum bitte selbst eintragen. {weg}")
     if st.download_button(
         "Erinnerung in Kalender laden (.ics)",
-        data=ics_datei(titel_sauber, datetime.combine(f_datum, f_zeit)),
-        file_name="erinnerung.ics", mime="text/calendar", key=f"er_dl_{nr}",
+        data=ics_datei(titel_sauber, datetime.combine(f_datum or date.today(), f_zeit)),
+        file_name="erinnerung.ics", mime="text/calendar", key=f"er_dl_{nr}", disabled=f_datum is None,
     ):
         protokolliere(f"Erinnerung als Kalenderdatei geladen ({f_datum:%d.%m.%Y})")
     st.caption(
         "Prototyp: Der Sidekick legt nichts selbst an. Die Datei öffnest du in Apple Kalender, Outlook oder Google Kalender; "
         "dort erinnert dich dein Gerät."
     )
+
+
+def zeige_folgen(an, betreff, text):
+    """Empfaenger, Fristen und Betraege des Entwurfs, bevor etwas rausgeht."""
+    alles = betreff + "\n" + text
+    funde = logik.angaben(alles)
+    fristen = list(dict.fromkeys(alles[a:b] for art, _, a, b in funde if art in ("frist", "datum")))
+    betraege = [m.group(0) for m in logik._BETRAG.finditer(alles)]
+    betraege += [alles[a:b] for art, _, a, b in funde if art == "dollar"]
+    with st.container(border=True):
+        st.markdown("**Bitte vor dem Senden prüfen**")
+        st.text("Empfänger: " + (an or "noch leer"))
+        st.text("Fristen und Daten: " + (", ".join(fristen) or "keine erkannt"))
+        st.text("Beträge: " + (", ".join(dict.fromkeys(betraege)) or "keine erkannt"))
+        st.markdown("Die Mail geht in deinem Namen raus und lässt sich nicht zurückholen.")
 
 
 def zeige_mail(inhalt, nr):
@@ -984,14 +1089,18 @@ def zeige_mail(inhalt, nr):
     if post_kann("senden"):
         # Verbunden: Entwurf bearbeiten und nach Klick ueber das eigene Postfach senden
         name = post_name()
-        st.markdown("**Mail-Entwurf** (prüfen, Platzhalter ersetzen, dann bestätigen):")
-        with st.form(f"mail_{nr}"):
-            f_an = st.text_input("An", value=an)
-            f_betreff = st.text_input("Betreff", value=betreff)
-            f_text = st.text_area("Text", value=body, height=260)
-            senden = st.form_submit_button("Mail senden bestätigen")
+        st.markdown("**Mail-Entwurf** (prüfen, Platzhalter ersetzen, dann senden):")
+        # ohne st.form, damit die Zusammenfassung Aenderungen sofort zeigt
+        f_an = st.text_input("An", value=an, key=f"mail_an_{nr}")
+        f_betreff = st.text_input("Betreff", value=betreff, key=f"mail_betreff_{nr}")
+        f_text = st.text_area("Text", value=body, height=260, key=f"mail_text_{nr}")
+        zeige_folgen(f_an.strip(), f_betreff, f_text)
+        # Jede Aenderung am Entwurf setzt das Haekchen zurueck
+        stand = hashlib.sha1("\0".join((f_an, f_betreff, f_text)).encode()).hexdigest()[:10]
+        geprueft = st.checkbox("Ich habe Empfänger, Fristen und Beträge geprüft.", key=f"mail_ok_{nr}_{stand}")
+        senden = st.button("Jetzt senden", disabled=not geprueft, key=f"mail_senden_{nr}")
         st.caption(f"Gesendet wird von deinem {name}-Konto, und erst mit diesem Klick.")
-        if senden:
+        if senden and geprueft:
             f_an = f_an.strip()
             if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", f_an):
                 st.warning("Bitte trag bei „An“ genau eine gültige E-Mail-Adresse ein.")
@@ -1012,12 +1121,13 @@ def zeige_mail(inhalt, nr):
                     st.rerun()
     else:
         # Nicht verbunden: wie bisher ueber das eigene Mailprogramm
-        st.markdown("**Mail-Entwurf** (prüfen, Platzhalter ersetzen, dann bestätigen):")
+        st.markdown("**Mail-Entwurf** (prüfen, Platzhalter ersetzen):")
         st.code(inhalt, language=None)
+        zeige_folgen(an, betreff, body)
         link = "mailto:" + urllib.parse.quote(an, safe="@")
         link += "?subject=" + urllib.parse.quote(betreff)
         link += "&body=" + urllib.parse.quote(body)
-        st.link_button("Mail senden bestätigen", link)
+        st.link_button("Im Mailprogramm öffnen", link)
         st.caption("Öffnet die Mail in deinem Mailprogramm. Gesendet wird erst, wenn du dort auf Senden klickst.")
 
 
@@ -1053,7 +1163,7 @@ for nr, m in enumerate(st.session_state.messages):
         if m.get("fehler"):
             st.error(m["anzeige"])
         elif m["role"] == "assistant":
-            zeige_antwort(m["content"], nr, m.get("hilfe", "Prüfen + Entwürfe"))
+            zeige_antwort(m["content"], nr, m.get("hilfe", "Prüfen + Entwürfe"), m.get("modus"), m.get("beleg"))
         else:
             st.markdown(m["anzeige"])
 
@@ -1165,9 +1275,15 @@ if neu:
 
                 # 3. Antwort, Pruefung und ein Korrekturversuch bei Regelverstoessen
                 referenz = wissen + "\n" + "\n".join(_nur_text(m["content"]) for m in nutzer)
+                # Belege: ausgewaehlte Eintraege, offizielle Links aus den Regeln und alles, was die Person eingefuegt hat
+                material = "\n".join([_nur_text(m["content"]) for m in gueltig if m["role"] == "user"]
+                                     + [m.get("gelesen_beleg", "") for m in gueltig])
+                offiziell = " ".join(logik._LINK.findall(PROMPT_BASIS))
+                belege = {"wissen": "\n".join([wissen, rahmen, offiziell]), "material": material,
+                          "heute": date.today(), "bild": bild is not None, "betrug": "betrug" in einordnung["themen"]}
                 answer, pruefung = logik.antwort_mit_pruefung(
                     chat, [{"role": "system", "content": system}] + verlauf, TOKENS_LAENGE[laenge],
-                    referenz, hilfe == "Prüfen + Entwürfe",
+                    referenz, hilfe == "Prüfen + Entwürfe", belege,
                 )
                 if pruefung["fehler"]:
                     protokolliere(f"Antwort geprüft: {len(pruefung['fehler'])} Auffälligkeit(en), "
@@ -1187,14 +1303,24 @@ if neu:
                 })
             else:
                 t = nach_hilfe(zerlege(answer), hilfe)
-                protokolliere("Ampel: " + (t["farbe"] or "keine Bewertung"))
+                gelesen_beleg = t["gelesen"] if bild is not None else ""
+                belege["material"] += "\n" + gelesen_beleg
+                unbelegt, _ = pruefe_anzeige(t, belege)
+                farbe, wort_modus, _ = ampel_regeln(t, answer, modus, belege["betrug"], unbelegt)
+                protokolliere("Ampel: " + (ampel_wort(farbe, wort_modus) if farbe else "keine Bewertung"))
+                if unbelegt:
+                    protokolliere(f"{len(unbelegt)} Angabe(n) ohne Beleg markiert")
+                    if t["mail"] or t["antwort"] or t["mensch"]:
+                        protokolliere("Entwurf zurückgehalten")
+                        t["mail"] = t["antwort"] = t["mensch"] = None
                 if t["mail"]:
                     protokolliere("Mail-Entwurf erstellt (nicht gesendet)")
                 if t["antwort"]:
                     protokolliere("Chat-Antwort vorgeschlagen")
                 if t["mensch"]:
                     protokolliere("Empfehlung: Mensch verlangen")
-                st.session_state.messages.append({"role": "assistant", "content": answer, "anzeige": answer, "hilfe": hilfe})
+                st.session_state.messages.append({"role": "assistant", "content": answer, "anzeige": answer, "hilfe": hilfe, "modus": modus,
+                                                  "beleg": belege, "gelesen_beleg": gelesen_beleg})
     st.rerun()   # alles neu zeichnen: Antwort, Protokoll und geleerter Uploader
 
 # Protokoll erst jetzt fuellen, damit auch die Schritte dieses Durchlaufs drinstehen

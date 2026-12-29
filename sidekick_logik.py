@@ -10,8 +10,10 @@ darf, entscheidet das Programm:
 4. Pruefung der Antwort: Verbotene Woerter, erfundene Fristen und Verweise auf nicht erlaubte
    Eintraege werden erkannt (ein Korrekturversuch), die Quellenliste baut das Programm selbst.
 """
+import calendar
 import json
 import re
+from datetime import date, timedelta
 
 # ---------------------------------------------------------------
 # Wissensbasis einlesen
@@ -313,9 +315,14 @@ ERSATZ = [
 ]
 _ZAHLWOERTER = {"zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "fuenf": 5, "sechs": 6, "sieben": 7, "acht": 8,
                 "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "zwoelf": 12, "vierzehn": 14, "zwanzig": 20,
-                "dreißig": 30, "dreissig": 30, "sechzig": 60, "neunzig": 90}
-_EINHEIT = r"(Werktag\w*|Kalendertag\w*|Tag\w*|Woche\w*|Monat\w*)"
-_FRIST = re.compile(r"(\d+|" + "|".join(_ZAHLWOERTER) + r")\s*" + _EINHEIT, re.IGNORECASE)
+                "vierundzwanzig": 24, "dreißig": 30, "dreissig": 30, "achtundvierzig": 48, "sechzig": 60,
+                "zweiundsiebzig": 72, "neunzig": 90}
+_EINHEIT = (r"(Werktag\w*|Kalendertag\w*|Stunde\w*|Tag\w*|Woche\w*|Monat\w*|Jahr(?:e[ns]?|es)?\b"
+            r"|(?:business\s+|working\s+)?days?\b|hours?\b|weeks?\b|months?\b|years?\b)")
+_FRIST = re.compile(r"(?<![\d.,])(\d+|\b(?:" + "|".join(_ZAHLWOERTER) + r"))[\s-]*" + _EINHEIT, re.IGNORECASE)
+_EINHEITEN = {"wer": "werktag", "bus": "werktag", "wor": "werktag", "kal": "tag", "tag": "tag", "day": "tag",
+              "stu": "stunde", "hou": "stunde", "woc": "woche", "wee": "woche", "mon": "monat",
+              "jah": "jahr", "yea": "jahr"}
 _ENTWURF_VERWEIS = re.compile(r"Entwurf\s+(?:unten|oben)|Nutze den Entwurf|Entwurf unten", re.IGNORECASE)
 _ZITAT = re.compile(r"\[\s*(\d{1,2}(?:\s*[,;–-]\s*\d{1,2})*)\s*(,\s*[^\]\[]*)?\]")
 
@@ -326,7 +333,7 @@ def _fristen(text):
     for m in _FRIST.finditer(text):
         n = m.group(1).lower()
         zahl = int(n) if n.isdigit() else _ZAHLWOERTER[n]
-        ergebnis.setdefault((zahl, m.group(2)[:3].lower()), m.group(0))
+        ergebnis.setdefault((zahl, _EINHEITEN[m.group(2)[:3].lower()]), m.group(0))
     return ergebnis
 
 
@@ -360,7 +367,175 @@ def _betraege(text):
     return ergebnis
 
 
-def pruefe(antwort, referenz, entwurf_erlaubt):
+# ---------------------------------------------------------------
+# Belegpruefung: Paragrafen, Links, Mailadressen, Dollarbetraege, Fristen und Daten
+# ---------------------------------------------------------------
+_MONATE = {"januar": 1, "februar": 2, "märz": 3, "maerz": 3, "april": 4, "mai": 5, "juni": 6, "juli": 7,
+           "august": 8, "september": 9, "oktober": 10, "november": 11, "dezember": 12,
+           "january": 1, "february": 2, "march": 3, "may": 5, "june": 6, "july": 7, "october": 10, "december": 12}
+_MONAT = "(" + "|".join(_MONATE) + ")"
+_DATUM = [  # (Muster, Reihenfolge der Gruppen: t = Tag, m = Monat, j = Jahr)
+    (re.compile(r"(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.(?:\s?(\d{4}|\d{2}))?(?![\d])"), "tmj"),
+    (re.compile(r"(?<![\d.])(\d{1,2})\.?\s+" + _MONAT + r"\b(?:\s+(\d{4}))?", re.I), "tmj"),
+    (re.compile(r"\b" + _MONAT + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?", re.I), "mtj"),
+    (re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)"), "jmt"),
+]
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_LINK = re.compile(
+    r"https?://[^\s<>()\[\]\"'„“]+"
+    r"|(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:de|com|org|net|eu|us|gov|info|shop|store|online|io|co|uk|fr|ch|at|biz|xyz|app|tickets?)"
+    r"\b(?:/[^\s<>()\[\]\"'„“]*)?", re.I)
+_PARAGRAF = re.compile(
+    r"(§{1,2}|\bArt(?:\.|ikel))\s*(\d+(?:\.\d+)?[a-z]?\b(?:\s*(?:,|und|and|bis|–|-)\s*\d+(?:\.\d+)?[a-z]?\b)*)"
+    r"(?:\s+(?:Abs\.|Nr\.|Satz|S\.)\s*\d+)*(?:\s+(?:BGB|StGB|UWG|DSGVO|PAngV|HGB)\b)?")
+_ZAHL = r"\d+(?:[.,]\d+)*"
+_DOLLAR = re.compile(
+    r"(?:US[-\s]?\$|\$|\bUSD)\s?(" + _ZAHL + r")(k\b)?"
+    r"|(" + _ZAHL + r")(k)?\s?(?:US[-\s]?Dollar\w*|Dollar\w*|USD\b|US\$|\$)", re.I)
+
+BEZEICHNUNG = {"paragraf": "Paragraf", "link": "Link", "mail": "Mailadresse", "dollar": "Dollarbetrag",
+               "frist": "Frist", "datum": "Datum"}
+
+
+def _cent(zahl, tausend):
+    """'5.000', '5,000.50' oder '12,5' als Cent."""
+    m = re.match(r"^(.*?)(?:[.,](\d{1,2}))?$", zahl)
+    wert = int(re.sub(r"[.,]", "", m.group(1)) or 0) * 100 + int((m.group(2) or "0").ljust(2, "0"))
+    return wert * 1000 if tausend else wert
+
+
+def _daten(text):
+    """Alle Datumsangaben als (Start, Ende, (Tag, Monat, Jahr oder None))."""
+    for muster, reihe in _DATUM:
+        for m in muster.finditer(text):
+            w = dict(zip(reihe, m.groups()))
+            monat = int(w["m"]) if w["m"].isdigit() else _MONATE[w["m"].lower()]
+            tag, jahr = int(w["t"]), int(w["j"]) if w["j"] else None
+            if 1 <= tag <= 31 and 1 <= monat <= 12:
+                yield m.start(), m.end(), (tag, monat, jahr + 2000 if jahr and jahr < 100 else jahr)
+
+
+def angaben(text):
+    """Alle pruefpflichtigen Angaben im Text: (art, schluessel, start, ende)."""
+    funde = []
+    for m in _EMAIL.finditer(text):
+        funde.append(("mail", m.group(0).lower().rstrip("."), m.start(), m.end()))
+    ohne_mail = _EMAIL.sub(lambda m: " " * len(m.group(0)), text)
+    for m in _LINK.finditer(ohne_mail):
+        roh = m.group(0).rstrip(".,;:!?*_/")
+        ziel = re.sub(r"^(?:https?://)?(?:www\.)?", "", roh, flags=re.I).lower().rstrip("/")
+        funde.append(("link", ziel, m.start(), m.start() + len(roh)))
+    for m in _PARAGRAF.finditer(text):
+        art = "§" if m.group(1).startswith("§") else "Art"
+        for n in re.finditer(r"\d+(?:\.\d+)?[a-z]?", m.group(2)):
+            funde.append(("paragraf", (art, n.group(0).lower()), m.start(), m.end()))
+    for m in _DOLLAR.finditer(text):
+        zahl, k = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        funde.append(("dollar", _cent(zahl, k), m.start(), m.end()))
+    for m in _FRIST.finditer(text):
+        n = m.group(1).lower()
+        zahl = int(n) if n.isdigit() else _ZAHLWOERTER[n]
+        funde.append(("frist", (zahl, _EINHEITEN[m.group(2)[:3].lower()]), m.start(), m.end()))
+    for start, ende, d in _daten(text):
+        funde.append(("datum", d, start, ende))
+    return funde
+
+
+def _belegt(art, schluessel, vorrat):
+    if art == "datum":
+        t, m, j = schluessel
+        return any(a == "datum" and s[:2] == (t, m) and (j is None or s[2] is None or s[2] == j) for a, s in vorrat)
+    if art == "link":   # genau diese Seite, ein uebergeordneter Pfad oder nur die Domain einer belegten Seite
+        return any(a == "link" and (s == schluessel or s.startswith(schluessel + "/")) for a, s in vorrat)
+    return (art, schluessel) in vorrat
+
+
+def pruefe_belege(text, wissen, material, heute=None, berechnet=()):
+    """Vergleicht jede Angabe mit Wissensbasis und eingefuegtem Text.
+    Rueckgabe: (unbelegt, behauptet) als Listen von (art, start, ende).
+    behauptet: Fristen, die nur im eingefuegten Material stehen, nicht in der Wissensbasis."""
+    basis = {(a, s) for a, s, _, _ in angaben(wissen)}
+    eigen = {(a, s) for a, s, _, _ in angaben(material)}
+    for d in [heute, *berechnet]:
+        if d:
+            basis.add(("datum", (d.day, d.month, d.year)))
+    unbelegt, behauptet = set(), set()
+    for art, schluessel, start, ende in angaben(text):
+        if _belegt(art, schluessel, basis):
+            continue
+        if not _belegt(art, schluessel, eigen):
+            unbelegt.add((art, start, ende))
+        elif art == "frist":
+            behauptet.add((art, start, ende))
+    return sorted(unbelegt, key=lambda x: x[1]), sorted(behauptet, key=lambda x: x[1])
+
+
+def markiere(text, marken):
+    """Setzt Hinweise hinter die Fundstellen. marken: Liste von (start, ende, hinweis)."""
+    stellen = {}
+    for start, ende, hinweis in marken:
+        link = next((m for m in re.finditer(r"\]\([^)\s]*\)", text) if m.start() < ende <= m.end()), None)
+        if link:                       # nicht in das Ziel eines Markdown-Links schreiben
+            ende = link.end()
+        stellen[ende] = hinweis
+    for ende in sorted(stellen, reverse=True):
+        text = text[:ende] + f" ({stellen[ende]})" + text[ende:]
+    return text
+
+
+def hat_quelle(text):
+    """Verweist die Antwort auf mindestens einen Eintrag der Wissensbasis?"""
+    return bool(_ZITAT.search(trenne_gelesen(text)[0]))
+
+
+# ---------------------------------------------------------------
+# Fristende: rechnet das Programm, nicht das Sprachmodell
+# ---------------------------------------------------------------
+def _plus_monate(start, monate):
+    jahr, monat = divmod(start.month - 1 + monate, 12)
+    jahr, monat = start.year + jahr, monat + 1
+    return date(jahr, monat, min(start.day, calendar.monthrange(jahr, monat)[1]))
+
+
+def rechne_frist(frist, startdatum, wissen, material, heute):
+    """frist z. B. '14 Tage', startdatum z. B. '24.12.2026'.
+    Rueckgabe: (enddatum oder None, Rechenweg oder Grund, warum das Datum leer bleibt)."""
+    m = _FRIST.search(frist or "")
+    if not m:
+        return None, "Es wurde keine Frist genannt."
+    n = m.group(1).lower()
+    zahl = int(n) if n.isdigit() else _ZAHLWOERTER[n]
+    einheit = _EINHEITEN[m.group(2)[:3].lower()]
+    if ("frist", (zahl, einheit)) not in {(a, s) for a, s, _, _ in angaben(wissen)}:
+        return None, f"Die Frist „{m.group(0)}“ steht nicht in der Wissensbasis."
+    daten = list(_daten(startdatum or ""))
+    if not daten or daten[0][2][2] is None:
+        return None, "Es fehlt das Startdatum der Frist."
+    tag, monat, jahr = daten[0][2]
+    bekannt = {(a, s) for a, s, _, _ in angaben(material + "\n" + wissen)}
+    bekannt.add(("datum", (heute.day, heute.month, heute.year)))
+    if not _belegt("datum", (tag, monat, jahr), bekannt):
+        return None, "Das Startdatum steht nicht in deinem Material."
+    try:
+        start = date(jahr, monat, tag)
+        if einheit == "tag":
+            ende = start + timedelta(days=zahl)
+        elif einheit == "woche":
+            ende = start + timedelta(weeks=zahl)
+        elif einheit == "monat":
+            ende = _plus_monate(start, zahl)
+        elif einheit == "jahr":
+            ende = _plus_monate(start, 12 * zahl)
+        elif einheit == "stunde" and zahl % 24 == 0:
+            ende = start + timedelta(days=zahl // 24)
+        else:
+            return None, f"„{m.group(0)}“ kann ich ohne Uhrzeit oder Feiertagskalender nicht sicher ausrechnen."
+    except (ValueError, OverflowError):
+        return None, "Das Startdatum ist ungültig."
+    return ende, f"{start:%d.%m.%Y} + {m.group(0)} = {ende:%d.%m.%Y}"
+
+
+def pruefe(antwort, referenz, entwurf_erlaubt, belege=None):
     """Gibt eine Liste von Regelverstoessen zurueck (leer = in Ordnung).
     referenz: Text, aus dem Zahlen stammen duerfen (ausgewaehlte Eintraege und Text der Person)."""
     fehler = []
@@ -383,6 +558,16 @@ def pruefe(antwort, referenz, entwurf_erlaubt):
         fehler.append("Geldbeträge, die weder im Material noch in der Wissensbasis noch im Block ---GELESEN--- stehen: "
                       + ", ".join(f"{b // 100:,}".replace(",", ".") + f",{b % 100:02d} €" for b in fremde)
                       + ". Nenne nur Beträge aus dem Material; Rechnungen gehören in den Block ---GELESEN---.")
+    if belege:
+        wissen, material = belege["wissen"], belege["material"]
+        if belege.get("bild"):               # Text im Screenshot kann das Programm nur ueber ---GELESEN--- sehen
+            material += "\n" + gelesen
+        ohne = re.sub(r"(?ms)^[ \t]*-*ERINNERUNG-*[ \t]*$.*?(?:^[ \t]*-*ENDE-*[ \t]*$|\Z)", "", antwort)
+        funde, _ = pruefe_belege(ohne, wissen, material, belege.get("heute"))
+        stellen = sorted({ohne[a:b] for art, a, b in funde})
+        if stellen:
+            fehler.append("Angaben ohne Beleg in Wissensbasis oder eingefügtem Text: " + ", ".join(stellen)
+                          + ". Lass sie weg. Enddaten rechnest du nicht selbst aus.")
     if not entwurf_erlaubt and _ENTWURF_VERWEIS.search(antwort):
         fehler.append("Verweis auf einen Entwurf, obwohl die Hilfe-Stufe keinen Entwurf erlaubt. "
                       "Entferne den Verweis.")
@@ -471,13 +656,13 @@ def nachbearbeite(antwort, erlaubt_ids, eintraege):
     return text, {"zitiert": zitiert, "entfernt": entfernt}
 
 
-def antwort_mit_pruefung(chat, nachrichten, max_tokens, referenz, entwurf_erlaubt):
+def antwort_mit_pruefung(chat, nachrichten, max_tokens, referenz, entwurf_erlaubt, belege=None):
     """Fragt das Modell, prueft die Antwort und fragt bei Verstoessen einmal nach.
     Rueckgabe: (antwort, info mit 'fehler' (vor Korrektur), 'korrigiert', 'rest' (nach Korrektur))."""
     antwort = chat(nachrichten, max_tokens=max_tokens)
     if not isinstance(antwort, str) or not antwort.strip():
         raise ValueError("leere Antwort")
-    fehler = pruefe(antwort, referenz, entwurf_erlaubt)
+    fehler = pruefe(antwort, referenz, entwurf_erlaubt, belege)
     info = {"fehler": fehler, "korrigiert": False, "rest": []}
     if fehler:
         try:
@@ -487,7 +672,7 @@ def antwort_mit_pruefung(chat, nachrichten, max_tokens, referenz, entwurf_erlaub
                 max_tokens=max_tokens,
             )
             if isinstance(zweite, str) and zweite.strip():
-                rest = pruefe(zweite, referenz, entwurf_erlaubt)
+                rest = pruefe(zweite, referenz, entwurf_erlaubt, belege)
                 if len(rest) <= len(fehler):          # Korrektur nur uebernehmen, wenn sie nicht schlechter ist
                     antwort, info["korrigiert"], fehler = zweite, True, rest
         except Exception as e:
