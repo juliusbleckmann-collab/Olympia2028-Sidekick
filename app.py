@@ -40,6 +40,27 @@ MODI = [
 ]
 STUFEN = ["Nur bei Gefahr", "Normal", "Alles erklären"]
 SPRACHEN = ["Sehr einfach", "Einfach", "Fachlich"]
+# Antwortsprache: Name fuer das Modell -> Anzeige im Dropdown
+ANTWORTSPRACHEN = {
+    "Deutsch": "Deutsch", "Englisch": "English (Englisch)", "Albanisch": "Shqip (Albanisch)",
+    "Baskisch": "Euskara (Baskisch)", "Belarussisch": "Беларуская (Belarussisch)", "Bosnisch": "Bosanski (Bosnisch)",
+    "Bretonisch": "Brezhoneg (Bretonisch)", "Bulgarisch": "Български (Bulgarisch)", "Dänisch": "Dansk (Dänisch)",
+    "Estnisch": "Eesti (Estnisch)", "Färöisch": "Føroyskt (Färöisch)", "Finnisch": "Suomi (Finnisch)",
+    "Französisch": "Français (Französisch)", "Friesisch": "Frysk (Friesisch)", "Galicisch": "Galego (Galicisch)",
+    "Griechisch": "Ελληνικά (Griechisch)", "Irisch": "Gaeilge (Irisch)", "Isländisch": "Íslenska (Isländisch)",
+    "Italienisch": "Italiano (Italienisch)", "Katalanisch": "Català (Katalanisch)", "Korsisch": "Corsu (Korsisch)",
+    "Kroatisch": "Hrvatski (Kroatisch)", "Lettisch": "Latviešu (Lettisch)", "Litauisch": "Lietuvių (Litauisch)",
+    "Luxemburgisch": "Lëtzebuergesch (Luxemburgisch)", "Maltesisch": "Malti (Maltesisch)",
+    "Mazedonisch": "Македонски (Mazedonisch)", "Montenegrinisch": "Crnogorski (Montenegrinisch)",
+    "Niederländisch": "Nederlands (Niederländisch)", "Norwegisch": "Norsk (Norwegisch)", "Polnisch": "Polski (Polnisch)",
+    "Portugiesisch": "Português (Portugiesisch)", "Rätoromanisch": "Rumantsch (Rätoromanisch)",
+    "Rumänisch": "Română (Rumänisch)", "Russisch": "Русский (Russisch)",
+    "Schottisch-Gälisch": "Gàidhlig (Schottisch-Gälisch)", "Schwedisch": "Svenska (Schwedisch)",
+    "Serbisch": "Српски (Serbisch)", "Slowakisch": "Slovenčina (Slowakisch)", "Slowenisch": "Slovenščina (Slowenisch)",
+    "Spanisch": "Español (Spanisch)", "Tschechisch": "Čeština (Tschechisch)", "Türkisch": "Türkçe (Türkisch)",
+    "Ukrainisch": "Українська (Ukrainisch)", "Ungarisch": "Magyar (Ungarisch)", "Walisisch": "Cymraeg (Walisisch)",
+}
+VOLL_GEPRUEFT = ("Deutsch", "Englisch")   # nur hier erkennt das Programm auch Fristen in Worten
 HILFEN = ["Nur prüfen", "Prüfen + Tipps", "Prüfen + Entwürfe"]
 LAENGEN = ["Kurz", "Normal", "Ausführlich"]
 # Antwort-Limit je Laenge (Tokens): "Ausfuehrlich" braucht mehr Platz, "Kurz" spart Guthaben
@@ -212,7 +233,7 @@ if _prozent != 100:
 
 # Weitere Barrierefreiheits-Optionen aus den Einstellungen
 _extra = ""
-if st.session_state.get("kontrast"):
+if st.session_state.get("kontrast") == "An":
     _extra += """
     .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp summary,
     [data-testid="stCaptionContainer"] p { color: #000000 !important; }
@@ -226,11 +247,11 @@ if st.session_state.get("kontrast"):
     [data-testid="stPopoverBody"] { background: #FFFFFF !important; border: 2px solid #000000 !important; }
     [data-testid="stPopoverBody"] p, [data-testid="stPopoverBody"] label { color: #000000 !important; }
     """
-if st.session_state.get("abstand"):
+if st.session_state.get("abstand") == "An":
     _extra += """
     .stApp p, .stApp li, .stApp label { line-height: 2 !important; letter-spacing: 0.05em; word-spacing: 0.12em; }
     """
-if st.session_state.get("lesbar"):
+if st.session_state.get("lesbar") == "An":
     _extra += """
     .stApp, .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp button,
     .stApp input, .stApp textarea { font-family: Verdana, Tahoma, sans-serif !important; }
@@ -580,6 +601,9 @@ with st.sidebar:
                 "Alles erklären": "Zusätzlich Begriffe und Hintergründe.",
             }[stufe]
         )
+        antwortsprache = st.selectbox("In welcher Sprache soll ich antworten?", list(ANTWORTSPRACHEN),
+                                      format_func=ANTWORTSPRACHEN.get, key="antwortsprache")
+        st.caption("Die Knöpfe und Menüs der Seite bleiben Deutsch.")
         sprache = st.select_slider("Wie soll ich schreiben?", SPRACHEN, value="Einfach")
         st.caption(
             {
@@ -607,9 +631,11 @@ with st.sidebar:
         st.divider()
         st.markdown("**Barrierefreiheit**")
         st.radio("Schriftgröße", list(SCHRIFTGROESSEN), key="schrift", horizontal=True)
-        st.toggle("Hoher Kontrast", key="kontrast", help="Schwarze Schrift auf Weiß, deutliche Rahmen.")
-        st.toggle("Mehr Zeilenabstand", key="abstand", help="Mehr Luft zwischen Zeilen, Wörtern und Buchstaben.")
-        st.toggle("Gut lesbare Schriftart", key="lesbar", help="Verdana: breite, gut unterscheidbare Buchstaben.")
+        st.select_slider("Hoher Kontrast", ["Aus", "An"], key="kontrast", help="Schwarze Schrift auf Weiß, deutliche Rahmen.")
+        st.select_slider("Mehr Zeilenabstand", ["Aus", "An"], key="abstand",
+                         help="Mehr Luft zwischen Zeilen, Wörtern und Buchstaben.")
+        st.select_slider("Gut lesbare Schriftart", ["Aus", "An"], key="lesbar",
+                         help="Verdana: breite, gut unterscheidbare Buchstaben.")
         st.caption("Texte für Screenreader sind immer dabei. Ganz kurze Sätze: oben „Sehr einfach“ wählen.")
 
     st.header("Modus")
@@ -938,6 +964,9 @@ def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe", modus=None, beleg=None)
 
     if begrenzt:
         st.caption(begrenzt)
+    if beleg and beleg.get("sprache", "Deutsch") not in VOLL_GEPRUEFT:
+        st.warning(f"Antwort auf {beleg['sprache']}: Die automatische Prüfung erkennt hier nicht alles, "
+                   "vor allem keine ausgeschriebenen Fristen. Bitte prüfe Fristen und Beträge selbst.")
     if unbelegt:
         st.warning("**Nicht belegt** (weder in der Wissensbasis noch in deinem Text):\n"
                    + "\n".join(f"- {art}: `{wert}`" for wert, art in unbelegt.items())
@@ -1223,8 +1252,10 @@ if neu:
     material, anzeige, logzeile = neu
     verbunden = f"{post_name()} verbunden" if st.session_state.post else "nicht verbunden"
     text_fuer_modell = (f"[Modus: {modus}] [Stufe: {stufe}] [Sprache: {sprache}] [Länge: {laenge}] [Hilfe: {hilfe}] "
-                        f"[Postfach: {verbunden}] [Heute: {date.today():%d.%m.%Y}]\n{material}")
-    protokolliere(f"{logzeile} (Modus: {modus}, Einmischen: {stufe}, Sprache: {sprache}, Länge: {laenge}, Hilfe: {hilfe}"
+                        f"[Postfach: {verbunden}] [Heute: {date.today():%d.%m.%Y}]"
+                        + (f" [Antwortsprache: {antwortsprache}]" if antwortsprache != "Deutsch" else "")
+                        + f"\n{material}")
+    protokolliere(f"{logzeile} (Modus: {modus}, Einmischen: {stufe}, Sprache: {sprache}, Länge: {laenge}, Hilfe: {hilfe}, Antwort auf {antwortsprache}"
                   + (", mit Screenshot)" if bild is not None else ")"))
 
     # Nachricht fuer die API, optional mit Bild
@@ -1280,7 +1311,8 @@ if neu:
                                      + [m.get("gelesen_beleg", "") for m in gueltig])
                 offiziell = " ".join(logik._LINK.findall(PROMPT_BASIS))
                 belege = {"wissen": "\n".join([logik.ohne_aktualitaet(wissen), rahmen, offiziell]), "material": material,
-                          "heute": date.today(), "bild": bild is not None, "betrug": "betrug" in einordnung["themen"]}
+                          "heute": date.today(), "bild": bild is not None, "betrug": "betrug" in einordnung["themen"],
+                          "sprache": antwortsprache}
                 answer, pruefung = logik.antwort_mit_pruefung(
                     chat, [{"role": "system", "content": system}] + verlauf, TOKENS_LAENGE[laenge],
                     referenz, hilfe == "Prüfen + Entwürfe", belege,
