@@ -600,6 +600,12 @@ _ANLIEGEN = re.compile(
     r"|\blehne ich\b|\?$", re.IGNORECASE)
 
 
+# Saetze zum Recht gehoeren nicht in die Rueckfrage an die Person; Paragrafen prueft das Programm selbst
+_RECHTSSATZ = re.compile(
+    r"§|\bArt(?:\.|ikel)\s*\d|\b(?:BGB|StGB|UWG|PAngV|DSGVO|CFR|EuGH|Verordnung|Richtlinie|Gesetz\w*|gesetzlich\w*|rechtlich\w*)\b"
+    r"|\bC-\d+/\d+", re.IGNORECASE)
+
+
 def pruefe_entwurf(chat, antwort, belege):
     """Rueckgabe: (Gruende zum Sperren (nur Ton), Saetze zum Gegenlesen, ob die Faktenpruefung moeglich war)."""
     entwurf = entwuerfe(antwort)
@@ -610,7 +616,7 @@ def pruefe_entwurf(chat, antwort, belege):
         material += "\n" + trenne_gelesen(antwort)[1]
     gruende = [f"Zu scharf formuliert: „{w}“" for w in scharfe_stellen(entwurf, material)]
     saetze = unbelegte_saetze(chat, entwurf, material, belege["wissen"])
-    hinweise = [x for x in saetze or [] if not _ANLIEGEN.search(x)]
+    hinweise = [x for x in saetze or [] if not (_ANLIEGEN.search(x) or _RECHTSSATZ.search(x))]
     return gruende, hinweise, saetze is not None
 
 
