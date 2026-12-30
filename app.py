@@ -952,10 +952,13 @@ def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe", modus=None, beleg=None)
         t["farbe"], modus, begrenzt = ampel_regeln(t, text, modus, beleg.get("betrug"), unbelegt)
     gesperrt = (beleg or {}).get("gesperrt") or []
     if gesperrt and (t["antwort"] or t["mail"]):
-        st.warning("**Entwurf zurückgehalten**, weil er nicht sicher genug ist:\n"
+        st.warning("**Entwurf zurückgehalten**, weil er zu scharf formuliert ist:\n"
                    + "\n".join(f"- {g}" for g in gesperrt)
-                   + "\n\nBitte schreib mir, was davon stimmt, dann formuliere ich neu.")
+                   + "\n\nSchreib mir „bitte freundlicher“, dann formuliere ich neu.")
         t["antwort"] = t["mail"] = None
+    elif beleg and beleg.get("hinweise") and (t["antwort"] or t["mail"]):
+        st.info("**Kurz gegenlesen:** Stimmt das so? Wenn nicht, streich den Satz im Entwurf.\n"
+                + "\n".join(f"- {x}" for x in beleg["hinweise"]))
     elif beleg and not beleg.get("geprueft", True) and (t["antwort"] or t["mail"]):
         st.info("Die zusätzliche Faktenprüfung des Entwurfs hat nicht geklappt. Bitte lies ihn besonders genau.")
     zurueck = bool(unbelegt and (t["antwort"] or t["mail"] or t["mensch"]))
@@ -1326,6 +1329,7 @@ if neu:
                     referenz, hilfe == "Prüfen + Entwürfe", belege,
                 )
                 belege["gesperrt"], belege["geprueft"] = pruefung["gesperrt"], pruefung["geprueft"]
+                belege["hinweise"] = pruefung["hinweise"]
                 if pruefung["fehler"]:
                     protokolliere(f"Antwort geprüft: {len(pruefung['fehler'])} Auffälligkeit(en), "
                                   + ("nach Korrektur behoben" if pruefung["korrigiert"] and not pruefung["rest"]
@@ -1350,7 +1354,7 @@ if neu:
                 farbe, wort_modus, _ = ampel_regeln(t, answer, modus, belege["betrug"], unbelegt)
                 protokolliere("Ampel: " + (ampel_wort(farbe, wort_modus) if farbe else "keine Bewertung"))
                 if belege["gesperrt"] and (t["mail"] or t["antwort"]):
-                    protokolliere("Entwurf zurückgehalten (Fakten oder Ton)")
+                    protokolliere("Entwurf zurückgehalten (Ton)")
                     t["mail"] = t["antwort"] = None
                 if unbelegt:
                     protokolliere(f"{len(unbelegt)} Angabe(n) ohne Beleg markiert")
