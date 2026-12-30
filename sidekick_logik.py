@@ -41,7 +41,7 @@ def parse_wissen(text):
 
 # Verlaesslichkeit der Quellen: 0 = Gesetz oder Behoerde, 1 = Beratungsstelle, 2 = Bedingungen des Anbieters
 RANG_GESETZ_BEHOERDE = {5, 6, 7, 8, 9, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-                        30, 31, 32, 33, 35, 36, 37, 38, 39, 42, 43, 44, 46}
+                        30, 31, 32, 33, 35, 36, 37, 38, 39, 42, 43, 44, 46, 49}
 RANG_BERATUNG = {11, 15, 16, 34, 45}
 
 
@@ -66,7 +66,7 @@ THEMEN = {
     "planung": [47, 48, 45],
     "widerruf": [5, 24],
     "mangel": [25],
-    "preis_extras": [26, 27, 4],
+    "preis_extras": [49, 26, 27, 4],
     "abo": [28],
     "agb": [29, 14],
     "geld_zurueck": [16, 30, 15, 34, 31],
@@ -89,7 +89,7 @@ THEMEN_BEDEUTUNG = {
     "planung": "Reise planen, was zuerst buchen, Reihenfolge, offizielle Adressen",
     "widerruf": "Widerruf, Rueckgabe, Kuendigung nach Kauf",
     "mangel": "Fanartikel oder andere Ware ist mangelhaft",
-    "preis_extras": "Preis, versteckte Gebuehren, vorausgewaehlte Extras, Zeitdruck, Countdown",
+    "preis_extras": "Preis, versteckte Gebuehren, vorausgewaehlte Extras (auch Versicherung oder Flex-Paket bei Flug- oder Reisebuchung), Zeitdruck, Countdown",
     "abo": "Abo, Streaming, Kuendigung",
     "agb": "Klauseln in AGB",
     "geld_zurueck": "Geld zurueckholen nach Zahlung (Kreditkarte, PayPal, Lastschrift, Ueberweisung)",
@@ -103,11 +103,11 @@ THEMEN_BEDEUTUNG = {
 }
 
 MODUS_STANDARD = {
-    "Angebot prüfen": [1, 4, 26, 27, 48],
+    "Angebot prüfen": [1, 4, 26, 27, 49, 48],
     "Fake-Shop-Check": [11, 17, 48, 32, 33, 12],
     "AGB erklären": [29, 14],
-    "Kundenservice": [16, 34],
-    "Rückerstattung": [3, 16, 30, 34, 15],
+    "Kundenservice": [49, 16, 34],
+    "Rückerstattung": [3, 49, 16, 30, 34, 15],
     "Datenabfrage prüfen": [6, 7, 8, 33],
 }
 

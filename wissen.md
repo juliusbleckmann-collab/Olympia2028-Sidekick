@@ -411,3 +411,13 @@ Wie verlässlich eine Quelle ist, steht in ihrer Quellenzeile: Gesetze und Veror
 - Geprüfter Wiederverkauf ab 2027: AXS, Eventim, Ticketmaster und Sports Illustrated Tickets (ticketmaster.com, sportsillustratedtickets.com). Die Mitteilung nennt die Namen; die Adresse vor dem Kauf über la28.org prüfen.
 - Folgerung: Sieht eine Adresse ähnlich aus, ist aber nicht genau eine dieser Adressen, kann es ein Nachahmer sein. Dann nichts eingeben und die Adresse selbst eintippen.
 
+[49] Vorausgewählte Extras bei Flug- und Reisebuchungen – Quellen: §§ 312, 312a Abs. 3 und 6 BGB, https://www.gesetze-im-internet.de/bgb/__312a.html; § 812 Abs. 1 BGB, https://www.gesetze-im-internet.de/bgb/__812.html; Art. 23 Abs. 1 Verordnung (EG) Nr. 1008/2008, https://eur-lex.europa.eu/legal-content/DE/TXT/PDF/?uri=CELEX:32008R1008; EuGH, Urteil vom 19.07.2012, C-112/11 (ebookers.com), https://curia.europa.eu/jcms/jcms/P_145980/de; Europäisches Verbraucherzentrum Deutschland, „Tipps zur Flugbuchung im Internet“, https://www.evz.de/themen/verkehr/flugzeug/buchung/ (Stand: 30.12.2026)
+- Gilt ab: in der Quelle nicht angegeben · Prüfen am: 01.01.2028
+- Nutzen bei: Versicherung, Flex-Paket, Umbuchungsschutz oder anderes Extra war bei der Buchung schon angehakt; Anbieter sagt „Mit der Buchung hast du zugestimmt“ oder „nicht erstattbar“.
+- Grundsatz: Ein kostenpflichtiges Extra wird online nicht Vertragsbestandteil, wenn der Anbieter es durch eine Voreinstellung herbeiführt (§ 312a Abs. 3 BGB). Das gilt auch für Flüge und Pauschalreisen (§ 312 BGB).
+- Flüge ab einem EU-Flughafen: Extras darf der Anbieter nur so anbieten, dass die Person sie selbst aktiv auswählt (Art. 23 Abs. 1 der Verordnung).
+- EuGH: Im Fall ebookers stand die vorausgewählte Versicherung in der Kostenübersicht und ließ sich abwählen. Das genügte nicht. Der Hinweis „stand in der Übersicht“ ersetzt also keine aktive Auswahl.
+- Folge: Die Person schuldet das Extra nicht. Der Flug bleibt gebucht (§ 312a Abs. 6 BGB). Schon Bezahltes kann sie zurückfordern (§ 812 Abs. 1 BGB). Ein kleineres Guthaben muss sie nicht annehmen.
+- Kein Widerrufsfall: Für Flüge gibt es kein 14-tägiges Widerrufsrecht. Darauf kommt es hier nicht an.
+- Grenze: Das gilt nur, wenn das Extra wirklich vorausgewählt war. Der Sidekick kann das nicht prüfen und formuliert deshalb mit „wenn“. Ein teurerer Tarif, den die Person selbst gewählt hat, ist kein solches Extra.
+- Nachweis: Rechnung, Buchungsbestätigung und möglichst einen Screenshot der Buchungsseite sichern.
