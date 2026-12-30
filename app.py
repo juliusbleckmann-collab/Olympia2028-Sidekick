@@ -956,11 +956,6 @@ def zeige_antwort(text, nr, hilfe="Prüfen + Entwürfe", modus=None, beleg=None)
                    + "\n".join(f"- {g}" for g in gesperrt)
                    + "\n\nSchreib mir „bitte freundlicher“, dann formuliere ich neu.")
         t["antwort"] = t["mail"] = None
-    elif beleg and beleg.get("hinweise") and (t["antwort"] or t["mail"]):
-        st.info("**Kurz gegenlesen:** Stimmt das so? Wenn nicht, streich den Satz im Entwurf.\n"
-                + "\n".join(f"- {x}" for x in beleg["hinweise"]))
-    elif beleg and not beleg.get("geprueft", True) and (t["antwort"] or t["mail"]):
-        st.info("Die zusätzliche Faktenprüfung des Entwurfs hat nicht geklappt. Bitte lies ihn besonders genau.")
     zurueck = bool(unbelegt and (t["antwort"] or t["mail"] or t["mensch"]))
     if unbelegt:
         t["antwort"] = t["mail"] = t["mensch"] = None
@@ -1328,8 +1323,7 @@ if neu:
                     chat, [{"role": "system", "content": system}] + verlauf, TOKENS_LAENGE[laenge],
                     referenz, hilfe == "Prüfen + Entwürfe", belege,
                 )
-                belege["gesperrt"], belege["geprueft"] = pruefung["gesperrt"], pruefung["geprueft"]
-                belege["hinweise"] = pruefung["hinweise"]
+                belege["gesperrt"] = pruefung["gesperrt"]
                 if pruefung["fehler"]:
                     protokolliere(f"Antwort geprüft: {len(pruefung['fehler'])} Auffälligkeit(en), "
                                   + ("nach Korrektur behoben" if pruefung["korrigiert"] and not pruefung["rest"]
