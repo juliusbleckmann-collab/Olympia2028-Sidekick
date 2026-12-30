@@ -13,7 +13,7 @@ darf, entscheidet das Programm:
 import calendar
 import json
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 # ---------------------------------------------------------------
 # Wissensbasis einlesen
@@ -41,8 +41,8 @@ def parse_wissen(text):
 
 # Verlaesslichkeit der Quellen: 0 = Gesetz oder Behoerde, 1 = Beratungsstelle, 2 = Bedingungen des Anbieters
 RANG_GESETZ_BEHOERDE = {5, 6, 7, 8, 9, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-                        30, 31, 32, 33, 35, 36, 37, 38, 39}
-RANG_BERATUNG = {11, 15, 16, 34}
+                        30, 31, 32, 33, 35, 36, 37, 38, 39, 42, 43, 44, 46}
+RANG_BERATUNG = {11, 15, 16, 34, 45}
 
 
 def rang(nr):
@@ -57,21 +57,24 @@ def rang(nr):
 # Themen -> Eintraege
 # ---------------------------------------------------------------
 THEMEN = {
-    "la28_tickets": [1, 2, 4, 13, 3, 5],
+    "la28_tickets": [1, 2, 48, 4, 13, 3, 5],
     "hospitality": [40, 41, 9, 5],
     "la28_erstattung": [3, 14, 16],
-    "unterkunft_reise": [9, 10, 23, 19],
+    "unterkunft_reise": [43, 44, 9, 10, 23, 19],
+    "gesundheit": [45, 46],
+    "vor_ort": [46, 44],
+    "planung": [47, 48, 45],
     "widerruf": [5, 24],
     "mangel": [25],
     "preis_extras": [26, 27, 4],
     "abo": [28],
     "agb": [29, 14],
     "geld_zurueck": [16, 30, 15, 34, 31],
-    "betrug": [11, 17, 32, 33],
+    "betrug": [11, 17, 48, 32, 33],
     "datenanfrage": [6, 7, 8, 33],
     "ki_bot": [18],
     "us_recht": [36, 37, 38, 39],
-    "einreise": [19],
+    "einreise": [19, 42],
     "beschwerde": [34, 15],
     "wiederverkauf": [12, 17, 39],
 }
@@ -80,7 +83,10 @@ THEMEN_BEDEUTUNG = {
     "la28_tickets": "Kauf, Verkaufswege, Preise von Olympia-Tickets bei LA28",
     "hospitality": "Hospitality-Paket, Suite oder Lounge von On Location, Anzahlung dafuer",
     "la28_erstattung": "Erstattung, Absage oder Verlegung bei LA28",
-    "unterkunft_reise": "Hotel, Pauschalreise, Anreise",
+    "unterkunft_reise": "Hotel, Ferienwohnung, Pauschalreise, Anreise, Mietwagen, Parken",
+    "gesundheit": "krank in den USA, Krankenversicherung, Arzt, Ruecktransport",
+    "vor_ort": "Notfall, Konsulat, Regeln vor Ort, Alkohol, Wege zu den Sportstaetten",
+    "planung": "Reise planen, was zuerst buchen, Reihenfolge, offizielle Adressen",
     "widerruf": "Widerruf, Rueckgabe, Kuendigung nach Kauf",
     "mangel": "Fanartikel oder andere Ware ist mangelhaft",
     "preis_extras": "Preis, versteckte Gebuehren, vorausgewaehlte Extras, Zeitdruck, Countdown",
@@ -97,8 +103,8 @@ THEMEN_BEDEUTUNG = {
 }
 
 MODUS_STANDARD = {
-    "Angebot prüfen": [1, 4, 26, 27],
-    "Fake-Shop-Check": [11, 17, 32, 33, 12],
+    "Angebot prüfen": [1, 4, 26, 27, 48],
+    "Fake-Shop-Check": [11, 17, 48, 32, 33, 12],
     "AGB erklären": [29, 14],
     "Kundenservice": [16, 34],
     "Rückerstattung": [3, 16, 30, 34, 15],
@@ -624,6 +630,22 @@ def _erste_url(kopf):
     return m.group(0).rstrip(".") if m else ""
 
 
+_AKTUALITAET = re.compile(r"^- Gilt ab: (.*?) · Prüfen am: (\d{2}\.\d{2}\.\d{4})[ \t]*$", re.MULTILINE)
+
+
+def ohne_aktualitaet(wissen):
+    """Die Zeilen 'Gilt ab / Pruefen am' sind Pflegeangaben und belegen keine Daten in Antworten."""
+    return _AKTUALITAET.sub("", wissen)
+
+
+def _aktualitaet(eintrag, heute=None):
+    m = _AKTUALITAET.search(eintrag.get("text", ""))
+    if not m:
+        return ""
+    faellig = datetime.strptime(m.group(2), "%d.%m.%Y").date() < (heute or date.today())
+    return f" · Gilt ab: {m.group(1)} · Prüfen am: {m.group(2)}" + (" (**überfällig, bitte selbst nachprüfen**)" if faellig else "")
+
+
 def quellenblock(zitiert, eintraege):
     """Baut 'Offiziell nachpruefen' und den Abschnitt 'Quellen' aus den tatsaechlich zitierten Eintraegen."""
     # nach Verlaesslichkeit sortieren, bei gleichem Rang in der Reihenfolge des Zitierens
@@ -636,7 +658,7 @@ def quellenblock(zitiert, eintraege):
     if link:
         zeilen.append(f"Offiziell nachprüfen: {link}\n")
     zeilen.append("### Quellen")
-    zeilen += [f"- [{n}] {eintraege[n]['kopf']}" for n in wahl if n in eintraege]
+    zeilen += [f"- [{n}] {eintraege[n]['kopf']}{_aktualitaet(eintraege[n])}" for n in wahl if n in eintraege]
     return "\n".join(zeilen)
 
 

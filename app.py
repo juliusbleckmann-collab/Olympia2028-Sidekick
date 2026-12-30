@@ -552,7 +552,7 @@ def willkommen():
         "**Das ist ein Prototyp.** Der Sidekick ist ein Testmodell aus einem Studienprojekt. "
         "Er deckt noch nicht alles ab, kann Fehler machen und ersetzt keine Rechtsberatung. "
         "Er kennt nur ausgewählte Regeln zu LA28-Tickets, Datenschutz (DSGVO) und deutschem "
-        "Verbraucherrecht (BGB), Stand November 2026.\n\n"
+        "Verbraucherrecht (BGB) und zur Reise in die USA, Stand Dezember 2026.\n\n"
         "**Stell ihn dir ein:** Unter „⚙️ Passe deinen Sidekick an“ legst du fest, wie viel er sich einmischt, "
         "wie einfach er schreibt und ob er nur prüft, Tipps gibt oder auch Entwürfe schreibt.\n\n"
         f"**Bitte sparsam nutzen:** Jede Anfrage kostet Guthaben. Pro Sitzung sind etwa "
@@ -1279,7 +1279,7 @@ if neu:
                 material = "\n".join([_nur_text(m["content"]) for m in gueltig if m["role"] == "user"]
                                      + [m.get("gelesen_beleg", "") for m in gueltig])
                 offiziell = " ".join(logik._LINK.findall(PROMPT_BASIS))
-                belege = {"wissen": "\n".join([wissen, rahmen, offiziell]), "material": material,
+                belege = {"wissen": "\n".join([logik.ohne_aktualitaet(wissen), rahmen, offiziell]), "material": material,
                           "heute": date.today(), "bild": bild is not None, "betrug": "betrug" in einordnung["themen"]}
                 answer, pruefung = logik.antwort_mit_pruefung(
                     chat, [{"role": "system", "content": system}] + verlauf, TOKENS_LAENGE[laenge],
