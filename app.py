@@ -717,11 +717,6 @@ with st.sidebar:
             protokolliere(f"Neues Gespräch ({post_name()} weiter verbunden)")
         st.rerun()
 
-    st.caption(
-        "Datenschutz: keine Speicherung über die Sitzung hinaus, keine Profile, keine Werbung. "
-        "Zum Beantworten gehen deine Eingaben an den KI-Anbieter Mistral (EU)."
-    )
-
 if not geheim("MISTRAL_API_KEY"):
     st.error("Es fehlt der Schlüssel MISTRAL_API_KEY in den Secrets.")
     st.stop()
