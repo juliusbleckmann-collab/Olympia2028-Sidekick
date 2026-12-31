@@ -93,7 +93,7 @@ THEMEN_BEDEUTUNG = {
     "abo": "Abo, Streaming, Kuendigung",
     "agb": "Klauseln in AGB",
     "geld_zurueck": "Geld zurueckholen nach Zahlung (Kreditkarte, PayPal, Lastschrift, Ueberweisung)",
-    "betrug": "Verdacht auf Betrug oder Fake-Shop",
+    "betrug": "Anzeichen fuer Fake-Shop, falsche Identitaet oder Zahlungsbetrug (nicht bloss Kaufdruck, Extras oder falsche Aussagen)",
     "datenanfrage": "persoenliche Daten werden verlangt, Datenschutz, Phishing",
     "ki_bot": "ein Bot oder Chat mit Menschennamen im Kundenservice",
     "us_recht": "Anbieter oder Kauf in den USA (Ticketpreise, Kreditkarte, Kalifornien)",
