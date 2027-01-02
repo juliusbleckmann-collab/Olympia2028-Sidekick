@@ -38,7 +38,7 @@ MODI = [
     "Rückerstattung",
     "Datenabfrage prüfen",
 ]
-STUFEN = ["Nur bei Gefahr", "Normal", "Alles erklären"]
+STUFEN = ["Kurz mit Warnung", "Normal", "Alles erklären"]
 SPRACHEN = ["Sehr einfach", "Einfach", "Fachlich"]
 # Antwortsprache: Name fuer das Modell -> Anzeige im Dropdown
 ANTWORTSPRACHEN = {
@@ -62,9 +62,9 @@ ANTWORTSPRACHEN = {
 }
 VOLL_GEPRUEFT = ("Deutsch", "Englisch")   # nur hier erkennt das Programm auch Fristen in Worten
 HILFEN = ["Nur prüfen", "Prüfen + Tipps", "Prüfen + Entwürfe"]
-LAENGEN = ["Kurz", "Normal", "Ausführlich"]
-# Antwort-Limit je Laenge (Tokens): "Ausfuehrlich" braucht mehr Platz, "Kurz" spart Guthaben
-TOKENS_LAENGE = {"Kurz": 1200, "Normal": MAX_ANSWER_TOKENS + 200, "Ausführlich": 2500}   # inkl. Block ---GELESEN---
+# Antwort-Limit je Stufe (Tokens): "Alles erklaeren" braucht mehr Platz
+TOKENS_STUFE = {"Kurz mit Warnung": 1200, "Normal": MAX_ANSWER_TOKENS + 200,
+                "Alles erklären": 2500}   # inkl. Block ---GELESEN---
 
 GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
@@ -574,7 +574,7 @@ def willkommen():
         "Er deckt noch nicht alles ab, kann Fehler machen und ersetzt keine Rechtsberatung. "
         "Er kennt nur ausgewählte Regeln zu LA28-Tickets, Datenschutz (DSGVO) und deutschem "
         "Verbraucherrecht (BGB) und zur Reise in die USA, Stand Dezember 2026.\n\n"
-        "**Stell ihn dir ein:** Unter „⚙️ Passe deinen Sidekick an“ legst du fest, wie viel er sich einmischt, "
+        "**Stell ihn dir ein:** Unter „⚙️ Passe deinen Sidekick an“ legst du fest, wie detailliert er antwortet, "
         "wie einfach er schreibt und ob er nur prüft, Tipps gibt oder auch Entwürfe schreibt.\n\n"
         f"**Bitte sparsam nutzen:** Jede Anfrage kostet Guthaben. Pro Sitzung sind etwa "
         f"{MAX_MESSAGES // 2} Fragen möglich."
@@ -593,12 +593,12 @@ if not st.session_state.get("willkommen_gezeigt"):
 with st.sidebar:
     # Alle Einstellungen an einer Stelle, oben in der Seitenleiste
     with st.popover("⚙️ Passe deinen Sidekick an"):
-        stufe = st.select_slider("Wie viel soll ich mich einmischen?", STUFEN, value="Normal")
+        stufe = st.select_slider("Wie detailliert soll die Antwort sein?", STUFEN, value="Normal")
         st.caption(
             {
-                "Nur bei Gefahr": "Ich melde mich ausführlich nur bei Betrug oder hohem Risiko.",
+                "Kurz mit Warnung": "Kurz und knapp. Vor Betrug und Datenmissbrauch warne ich immer.",
                 "Normal": "Ampel, Begründung und Quellen.",
-                "Alles erklären": "Zusätzlich Begriffe und Hintergründe.",
+                "Alles erklären": "Längere Antwort mit Begriffen, Beispielen und Hintergründen.",
             }[stufe]
         )
         antwortsprache = st.selectbox("In welcher Sprache soll ich antworten?", list(ANTWORTSPRACHEN),
@@ -611,14 +611,6 @@ with st.sidebar:
                 "Einfach": "Einfache Sätze, Fachwörter werden erklärt.",
                 "Fachlich": "Genauer, mit Fachbegriffen und Paragrafen.",
             }[sprache]
-        )
-        laenge = st.select_slider("Wie lang soll die Antwort sein?", LAENGEN, value="Normal")
-        st.caption(
-            {
-                "Kurz": "Das Wichtigste in wenigen Sätzen.",
-                "Normal": "Ein ausgewogener Mittelweg.",
-                "Ausführlich": "Mehr Begründung und Beispiele.",
-            }[laenge]
         )
         hilfe = st.select_slider("Was soll ich tun?", HILFEN, value="Prüfen + Entwürfe")
         st.caption(
@@ -1252,11 +1244,11 @@ elif mail_id and post_kann("lesen"):
 if neu:
     material, anzeige, logzeile = neu
     verbunden = f"{post_name()} verbunden" if st.session_state.post else "nicht verbunden"
-    text_fuer_modell = (f"[Modus: {modus}] [Stufe: {stufe}] [Sprache: {sprache}] [Länge: {laenge}] [Hilfe: {hilfe}] "
+    text_fuer_modell = (f"[Modus: {modus}] [Stufe: {stufe}] [Sprache: {sprache}] [Hilfe: {hilfe}] "
                         f"[Postfach: {verbunden}] [Heute: {date.today():%d.%m.%Y}]"
                         + (f" [Antwortsprache: {antwortsprache}]" if antwortsprache != "Deutsch" else "")
                         + f"\n{material}")
-    protokolliere(f"{logzeile} (Modus: {modus}, Einmischen: {stufe}, Sprache: {sprache}, Länge: {laenge}, Hilfe: {hilfe}, Antwort auf {antwortsprache}"
+    protokolliere(f"{logzeile} (Modus: {modus}, Einmischen: {stufe}, Sprache: {sprache}, Hilfe: {hilfe}, Antwort auf {antwortsprache}"
                   + (", mit Screenshot)" if bild is not None else ")"))
 
     # Nachricht fuer die API, optional mit Bild
@@ -1315,7 +1307,7 @@ if neu:
                           "heute": date.today(), "bild": bild is not None, "betrug": "betrug" in einordnung["themen"],
                           "sprache": antwortsprache}
                 answer, pruefung = logik.antwort_mit_pruefung(
-                    chat, [{"role": "system", "content": system}] + verlauf, TOKENS_LAENGE[laenge],
+                    chat, [{"role": "system", "content": system}] + verlauf, TOKENS_STUFE[stufe],
                     referenz, hilfe == "Prüfen + Entwürfe", belege,
                 )
                 belege["gesperrt"] = pruefung["gesperrt"]
