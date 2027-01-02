@@ -62,9 +62,8 @@ ANTWORTSPRACHEN = {
 }
 VOLL_GEPRUEFT = ("Deutsch", "Englisch")   # nur hier erkennt das Programm auch Fristen in Worten
 HILFEN = ["Nur prüfen", "Prüfen + Tipps", "Prüfen + Entwürfe"]
-# Antwort-Limit je Stufe (Tokens): "Alles erklaeren" braucht mehr Platz
-TOKENS_STUFE = {"Kurz mit Warnung": 1200, "Normal": MAX_ANSWER_TOKENS + 200,
-                "Alles erklären": 2500}   # inkl. Block ---GELESEN---
+# Antwort-Limit je Stufe (Tokens): "Alles erklaeren" braucht mehr Platz, "Kurz" spart Guthaben
+TOKENS_STUFE = {"Kurz mit Warnung": 1200, "Normal": MAX_ANSWER_TOKENS + 200, "Alles erklären": 2500}   # inkl. Block ---GELESEN---
 
 GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me"
 GOOGLE_REVOKE = "https://oauth2.googleapis.com/revoke"
